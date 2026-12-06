@@ -5,7 +5,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import gradio as gr
-from gradio_rangeslider import RangeSlider
+
+try:
+    from gradio_rangeslider import RangeSlider
+except ImportError:
+    RangeSlider = None
 
 from modules.launch_utils import is_installed
 from modules.shared import opts
@@ -214,9 +218,12 @@ def _ui_group(n: int, is_img2img: bool, webui_info: WebuiInfo):
 
     infotext_fields: list[tuple[str, str]] = []
 
-    def _parse(d: dict):
+    def _parse(d: dict, index: int = None):
         v = d.get("ADetailer ControlNet guidance start/end" + suffix(n), None)
-        return gr.skip() if v is None else gr.update(value=literal_eval(v))
+        if v is None:
+            return gr.skip()
+        v = literal_eval(v)
+        return gr.update(value=v if index is None else v[index])
 
     def _split(d: dict):
         v: str = d.get("ADetailer Modules" + suffix(n), None)
@@ -224,7 +231,11 @@ def _ui_group(n: int, is_img2img: bool, webui_info: WebuiInfo):
 
     for attr, name in ALL_ARGS:
         if name == "ADetailer ControlNet guidance start/end":
-            infotext_fields.append((getattr(w, attr), _parse))
+            if sliders := getattr(w, "guidance_sliders", None):
+                for i, slider in enumerate(sliders):
+                    infotext_fields.append((slider, partial(_parse, index=i)))
+            else:
+                infotext_fields.append((getattr(w, attr), _parse))
         elif name == "ADetailer Modules":
             infotext_fields.append((getattr(w, attr), _split))
         else:
@@ -625,11 +636,45 @@ def controlnet(w: Widgets, n: int, is_img2img: bool):
                 value=1.0,
                 elem_id=eid("ad_controlnet_weight"),
             )
-            w.ad_controlnet_guidance_start_end = RangeSlider(
-                label="ControlNet Guidance Start/End",
-                minimum=0.0,
-                maximum=1.0,
-                step=0.05,
-                value=(0.0, 1.0),
-                elem_id=eid("ad_controlnet_guidance_start_end"),
-            )
+            if RangeSlider is not None:
+                w.ad_controlnet_guidance_start_end = RangeSlider(
+                    label="ControlNet Guidance Start/End",
+                    minimum=0.0,
+                    maximum=1.0,
+                    step=0.05,
+                    value=(0.0, 1.0),
+                    elem_id=eid("ad_controlnet_guidance_start_end"),
+                )
+            else:
+                guidance_sliders(w, n, eid)
+
+
+def guidance_sliders(w: Widgets, n: int, eid):
+    # without gradio_rangeslider, two sliders feed the (start, end) tuple
+    start = gr.Slider(
+        label="ControlNet Guidance Start" + p_suffix(n),
+        minimum=0.0,
+        maximum=1.0,
+        step=0.05,
+        value=0.0,
+        elem_id=eid("ad_controlnet_guidance_start"),
+    )
+    end = gr.Slider(
+        label="ControlNet Guidance End" + p_suffix(n),
+        minimum=0.0,
+        maximum=1.0,
+        step=0.05,
+        value=1.0,
+        elem_id=eid("ad_controlnet_guidance_end"),
+    )
+    w.ad_controlnet_guidance_start_end = gr.State((0.0, 1.0))
+    w.guidance_sliders = (start, end)
+
+    for slider in w.guidance_sliders:
+        slider.change(
+            fn=lambda a, b: (a, b),
+            inputs=[start, end],
+            outputs=w.ad_controlnet_guidance_start_end,
+            queue=False,
+            show_progress=False,
+        )
