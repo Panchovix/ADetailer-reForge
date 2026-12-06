@@ -84,6 +84,7 @@ MEDIAPIPE_ALIASES = {
     "mediapipe_face_full": "mediapipe_face_full.tflite",
     "mediapipe_face_short": "mediapipe_face_short.tflite",
     "mediapipe_face_mesh": "face_landmarker.task",
+    "mediapipe_face_mesh_eyes_only": "face_landmarker.task",
 }
 
 adetailer_dir = Path(paths.models_path, "adetailer")
@@ -548,6 +549,8 @@ class AfterDetailerScript(scripts.Script):
         )
 
     def get_ad_model(self, name: str):
+        if name == "mediapipe_face_mesh_eyes_only" and name not in model_mapping:
+            print(f"{name} has no eyes only mode here, using the whole face mesh")
         name = name if name in model_mapping else MEDIAPIPE_ALIASES.get(name, name)
         if name not in model_mapping:
             msg = f"[ADetailer]: Model {name!r} not found... Available models: {list(model_mapping.keys())}"
@@ -1147,7 +1150,12 @@ def add_api_endpoints(_: gr.Blocks, app: "FastAPI"):
 
     @app.get("/adetailer/v1/ad_model")
     async def ad_model():
-        return {"ad_model": list(model_mapping)}
+        aliases = [
+            alias
+            for alias, file in MEDIAPIPE_ALIASES.items()
+            if file in model_mapping and alias not in model_mapping
+        ]
+        return {"ad_model": [*model_mapping, *aliases]}
 
 
 def on_infotext_pasted(infotext: str, params: dict[str, Any]):
