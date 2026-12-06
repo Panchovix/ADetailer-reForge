@@ -53,7 +53,15 @@ def ultralytics_predict(
         )
 
     if parsed:
-        filter_classes(pred[0], class_indices(parsed, model.names))
+        indices, unknown = class_indices(parsed, model.names)
+        if unknown:
+            known = ", ".join(f"{i}: {name}" for i, name in model.names.items())
+            action = "filtering by the others" if indices else "detecting every class"
+            print(
+                f"Classes not in the model: {', '.join(unknown)} (model classes: {known}), {action}"
+            )
+        if indices:
+            filter_classes(pred[0], indices)
 
     bboxes = pred[0].boxes.xyxy.cpu().numpy()
     if bboxes.size == 0:
@@ -91,14 +99,18 @@ def set_world_classes(model, parsed: list[str]):
         print(f"Could not set the YOLO-World classes ({e}), filtering the COCO classes instead")
 
 
-def class_indices(parsed: list[str], names: dict[int, str]) -> list[int]:
-    indices = []
+def class_indices(
+    parsed: list[str], names: dict[int, str]
+) -> tuple[list[int], list[str]]:
+    indices, unknown = [], []
     for c in parsed:
         if c.isdigit():
             indices.append(int(c))
+        elif found := [i for i, name in names.items() if name == c]:
+            indices.extend(found)
         else:
-            indices.extend(i for i, name in names.items() if name == c)
-    return indices
+            unknown.append(c)
+    return indices, unknown
 
 
 def filter_classes(result, indices: list[int]):
