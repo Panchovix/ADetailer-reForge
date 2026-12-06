@@ -77,7 +77,6 @@ def get_models(ad_dir: str, *extra_dirs: str) -> dict[str, os.PathLike]:
         "yolov8x-worldv2.pt": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8x-worldv2.pt",
         # https://ai.google.dev/edge/mediapipe/solutions/vision/face_detector#models
         "mediapipe_face_short.tflite": "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/latest/blaze_face_short_range.tflite",
-        "mediapipe_face_full.tflite": "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_full_range/float16/latest/blaze_face_full_range.tflite",
         # https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker#models
         "face_landmarker.task": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task",
     }

@@ -159,12 +159,21 @@ def _ui_group(n: int, is_img2img: bool, webui_info: WebuiInfo):
         w.ad_model_classes = gr.Textbox(
             label="Detector Classes" + p_suffix(n),
             value="",
-            visible=True,
+            visible=False,
             placeholder=CLASSES_PLACEHOLDER,
             lines=1,
             max_lines=1,
             elem_id=eid("ad_model_classes"),
         )
+
+        def init_classes(model: str):
+            # the detector saved in ui-config.json is set without a change event
+            update = on_ad_model_update(model)
+            w.ad_model_classes.visible = update["visible"]
+            if "placeholder" in update:
+                w.ad_model_classes.placeholder = update["placeholder"]
+
+        w.ad_model.init_field = init_classes
 
         w.ad_model.change(
             fn=on_ad_model_update,

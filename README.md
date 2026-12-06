@@ -7,7 +7,7 @@
 - The API defaults stay the ones of ADetailer Neo: `ad_steps` 20, `ad_cfg_scale` 4.0 and `ad_sampler` `Use same sampler` (Bing-su: 28, 7.0 and `DPM++ 2M Karras`). A Bing-su payload that turns on `ad_use_steps`, `ad_use_cfg_scale` or `ad_use_sampler` without sending the value gets a different image, so send the values
 - Only the missing detectors are downloaded, and none when `HF_HUB_OFFLINE` or `YOLO_OFFLINE` is set
 - `gradio_rangeslider` is optional (two sliders without it)
-- `mediapipe_face_full.tflite` is skipped: MediaPipe Tasks only runs the short range face detector
+- `mediapipe_face_full.tflite` is skipped and no longer downloaded: MediaPipe Tasks only runs the short range face detector
 
 ## ADetailer Neo
 The good ol' [ADetailer](https://github.com/Bing-su/adetailer) extension, which performs automatic masking and inpainting, completely rewritten for [Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo), now ***lighter, faster, and prettier*** :tm:
