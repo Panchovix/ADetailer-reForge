@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections import UserList
 from dataclasses import dataclass
 from enum import Enum
@@ -296,6 +297,41 @@ _all_args = [
 
 _args = [Arg(*args) for args in _all_args]
 ALL_ARGS = ArgsList(_args)
+
+_BINGSU_INFOTEXT = {
+    "ADetailer use separate CLIP skip": "ADetailer use clip skip",
+    "ADetailer CLIP skip": "ADetailer clip skip",
+    "ADetailer version": "ADetailer Version",
+}
+_CNET_START = "ADetailer ControlNet guidance start"
+_CNET_END = "ADetailer ControlNet guidance end"
+_TAB_SUFFIX = re.compile(r"(?: \d+(?:st|nd|rd|th))?")
+
+
+def _tab_suffix(key: str, name: str) -> str | None:
+    if key.startswith(name) and _TAB_SUFFIX.fullmatch(key[len(name) :]):
+        return key[len(name) :]
+    return None
+
+
+def bingsu_infotext(params: dict[str, Any]) -> dict[str, Any]:
+    """Adds the keys of this port for the ones written by the Bing-su ADetailer"""
+    for key in list(params):
+        for name, new in _BINGSU_INFOTEXT.items():
+            if (suf := _tab_suffix(key, name)) is not None:
+                params.setdefault(new + suf, params[key])
+
+        for name in (_CNET_START, _CNET_END):
+            if (suf := _tab_suffix(key, name)) is None:
+                continue
+            start = float(params.get(_CNET_START + suf, 0.0))
+            end = float(params.get(_CNET_END + suf, 1.0))
+            params.setdefault(
+                "ADetailer ControlNet guidance start/end" + suf, str((start, end))
+            )
+
+    return params
+
 
 BBOX_SORTBY = [
     "None",

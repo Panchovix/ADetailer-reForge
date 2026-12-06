@@ -27,6 +27,7 @@ from lib_adetailer.args import (
     ADetailerArgs,
     InpaintBBoxMatchMode,
     SkipImg2ImgOrig,
+    bingsu_infotext,
 )
 from lib_adetailer.controlnet import ControlNetExt, get_cn_models
 from lib_adetailer.mask import (
@@ -1145,7 +1146,12 @@ def add_api_endpoints(_: gr.Blocks, app: "FastAPI"):
         return {"ad_model": list(model_mapping)}
 
 
+def on_infotext_pasted(infotext: str, params: dict[str, Any]):
+    bingsu_infotext(params)
+
+
 script_callbacks.on_ui_settings(on_ui_settings)
+script_callbacks.on_infotext_pasted(on_infotext_pasted)
 script_callbacks.on_after_component(on_after_component)
 script_callbacks.on_app_started(add_api_endpoints)
 script_callbacks.on_before_ui(on_before_ui)
