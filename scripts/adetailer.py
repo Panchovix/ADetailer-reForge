@@ -384,9 +384,13 @@ class AfterDetailerScript(scripts.Script):
             if args.ad_use_modules:
                 d.update(self.get_module_settings(args.ad_modules or []))
 
-        else:
-            if args.ad_use_vae and args.ad_vae not in (None, "Use same VAE"):
-                d["sd_vae"] = args.ad_vae
+        # a VAE picked in the Modules wins over the separate VAE
+        if (
+            args.ad_use_vae
+            and args.ad_vae not in (None, "Use same VAE")
+            and d.get("sd_vae", "Automatic") == "Automatic"
+        ):
+            d["sd_vae"] = args.ad_vae
 
         return d
 

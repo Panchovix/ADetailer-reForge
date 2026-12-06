@@ -1,7 +1,7 @@
 # ADetailer reForge
 [ADetailer Neo](https://github.com/Haoming02/ADetailer-Neo) ported to [Stable Diffusion WebUI reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) (`dev` branch, Gradio 4). Changes from ADetailer Neo:
 
-- **Use separate Checkpoint**, **VAE** and **Modules** go through the reForge settings: the VAE by name, the Modules as the Text Encoder and the VAE of the tab
+- **Use separate Checkpoint**, **VAE** and **Modules** go through the reForge settings: the VAE by name, the Modules as the Text Encoder and the VAE of the tab. A separate Checkpoint and a separate VAE apply together, as in Bing-su
 - **Detector Classes** works with every YOLO model: comma separated class numbers (`0,1`) or names (`face,hand`); YOLO-World also takes them as its text classes
 - The API also accepts the arguments of [Bing-su's ADetailer](https://github.com/Bing-su/adetailer): `ad_controlnet_guidance_start`, `ad_controlnet_guidance_end`, `ad_use_clip_skip`, `ad_clip_skip` and the `mediapipe_face_full`, `mediapipe_face_short` and `mediapipe_face_mesh` detector names
 - The API defaults stay the ones of ADetailer Neo: `ad_steps` 20, `ad_cfg_scale` 4.0 and `ad_sampler` `Use same sampler` (Bing-su: 28, 7.0 and `DPM++ 2M Karras`). A Bing-su payload that turns on `ad_use_steps`, `ad_use_cfg_scale` or `ad_use_sampler` without sending the value gets a different image, so send the values
