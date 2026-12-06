@@ -11,7 +11,6 @@ try:
 except ImportError:
     RangeSlider = None
 
-from modules.launch_utils import is_installed
 from modules.shared import opts
 from modules.ui_components import FormColumn, FormRow, InputAccordion
 
@@ -82,6 +81,19 @@ def state_init(w: Widgets) -> dict[str, Any]:
     return {attr: getattr(w, attr).value for attr in ALL_ARGS.attrs}
 
 
+CLASSES_PLACEHOLDER = 'Comma-separated class numbers or names to detect (e.g. "0,1" or "face,hand")'
+WORLD_CLASSES_PLACEHOLDER = 'Comma-separated class names to detect (e.g. "person,cat" ; default: COCO 80 classes)'
+
+
+def on_ad_model_update(model: str):
+    # every Ultralytics detector takes classes, MediaPipe ones do not
+    if not model.lower().endswith(".pt"):
+        return gr.update(visible=False)
+    if "-world" in model:
+        return gr.update(visible=True, placeholder=WORLD_CLASSES_PLACEHOLDER)
+    return gr.update(visible=True, placeholder=CLASSES_PLACEHOLDER)
+
+
 # region UI
 
 
@@ -147,20 +159,15 @@ def _ui_group(n: int, is_img2img: bool, webui_info: WebuiInfo):
         w.ad_model_classes = gr.Textbox(
             label="Detector Classes" + p_suffix(n),
             value="",
-            visible=False,
-            interactive=is_installed("clip"),
-            placeholder=(
-                'Comma-separated class names to detect (e.g. "person,cat" ; default: COCO 80 classes)'
-                if is_installed("clip")
-                else "Detector Classes require Clip to be installed (https://github.com/ultralytics/CLIP.git)"
-            ),
+            visible=True,
+            placeholder=CLASSES_PLACEHOLDER,
             lines=1,
             max_lines=1,
             elem_id=eid("ad_model_classes"),
         )
 
         w.ad_model.change(
-            fn=lambda model: gr.update(visible="-world" in model),
+            fn=on_ad_model_update,
             inputs=[w.ad_model],
             outputs=[w.ad_model_classes],
             queue=False,
