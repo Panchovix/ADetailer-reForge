@@ -367,6 +367,9 @@ class AfterDetailerScript(scripts.Script):
     def get_override_settings(self, args: ADetailerArgs) -> dict[str, Any]:
         d = {}
 
+        if args.ad_use_clip_skip:
+            d["CLIP_stop_at_last_layers"] = args.ad_clip_skip
+
         if args.ad_use_checkpoint:
             if args.ad_checkpoint not in (None, "None", "Use same checkpoint"):
                 d["sd_model_checkpoint"] = args.ad_checkpoint

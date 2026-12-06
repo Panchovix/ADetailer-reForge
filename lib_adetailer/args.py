@@ -11,9 +11,9 @@ from pydantic import (
     ConfigDict,
     Field,
     NonNegativeInt,
-    PositiveFloat,
     PositiveInt,
     field_validator,
+    model_validator,
 )
 
 
@@ -65,9 +65,9 @@ class ADetailerArgs(BaseModel):
     ad_inpaint_width: PositiveInt = 512
     ad_inpaint_height: PositiveInt = 512
     ad_use_steps: bool = False
-    ad_steps: PositiveInt = Field(default=20, ge=1, le=150)
+    ad_steps: PositiveInt = 20
     ad_use_cfg_scale: bool = False
-    ad_cfg_scale: PositiveFloat = Field(default=4.0, ge=1.0, le=24.0)
+    ad_cfg_scale: float = Field(default=4.0, ge=0.0)
     ad_use_checkpoint: bool = False
     ad_checkpoint: Optional[str] = None
     ad_use_vae: bool = False
@@ -79,6 +79,8 @@ class ADetailerArgs(BaseModel):
     ad_scheduler: str = "Use same scheduler"
     ad_use_noise_multiplier: bool = False
     ad_noise_multiplier: float = Field(default=1.0, ge=0.5, le=1.5)
+    ad_use_clip_skip: bool = False
+    ad_clip_skip: int = Field(default=1, ge=1, le=12)
     ad_restore_face: bool = False
     ad_controlnet_model: str = "None"
     ad_controlnet_module: str = "None"
@@ -90,6 +92,18 @@ class ADetailerArgs(BaseModel):
     @classmethod
     def is_api_validator(cls, v: Any):
         return type(v) is not tuple
+
+    @model_validator(mode="before")
+    @classmethod
+    def guidance_start_end_validator(cls, data: Any):
+        # the Bing-su API sends the ControlNet guidance as two floats
+        keys = ("ad_controlnet_guidance_start", "ad_controlnet_guidance_end")
+        if isinstance(data, dict) and any(k in data for k in keys):
+            data = dict(data)
+            start = data.pop(keys[0], 0.0)
+            end = data.pop(keys[1], 1.0)
+            data.setdefault("ad_controlnet_guidance_start_end", (start, end))
+        return data
 
     @staticmethod
     def pop_param(
@@ -218,6 +232,9 @@ class ADetailerArgs(BaseModel):
 
         if _CNET_GSE in p:
             p[_CNET_GSE] = str(p.pop(_CNET_GSE))
+        if self.ad_use_clip_skip:
+            p["ADetailer use clip skip"] = True
+            p["ADetailer clip skip"] = self.ad_clip_skip
         if "ADetailer Modules" in p:
             p["ADetailer Modules"] = str(", ".join(p.pop("ADetailer Modules")))
 
