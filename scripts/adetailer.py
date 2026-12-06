@@ -55,7 +55,16 @@ from lib_adetailer.utils.p_method import (
 )
 from PIL import Image, ImageChops
 
-from modules import errors, images, paths, script_callbacks, scripts, shared
+from modules import (
+    errors,
+    images,
+    paths,
+    script_callbacks,
+    scripts,
+    sd_text_encoder,
+    shared,
+    shared_items,
+)
 from modules.processing import (
     Processed,
     StableDiffusionProcessingImg2Img,
@@ -65,9 +74,7 @@ from modules.processing import (
 )
 from modules.sd_samplers import all_samplers as ALL_SAMPLERS
 from modules.sd_schedulers import schedulers as ALL_SCHEDULERS
-from modules.sd_vae import vae_dict
 from modules.shared import opts, state
-from modules_forge import main_entry
 
 PARAMS_TXT = "params.txt"
 
@@ -101,8 +108,17 @@ class AfterDetailerScript(scripts.Script):
         ad_model_list: list[str] = list(model_mapping.keys())
         sampler_names: list[str] = [sampler.name for sampler in ALL_SAMPLERS]
         scheduler_names: list[str] = [x.label for x in ALL_SCHEDULERS]
-        checkpoints, modules = main_entry.refresh_models()
-        vae_list: list[str] = ["None", *sorted(vae_dict.keys())]
+        checkpoints = shared_items.list_checkpoint_tiles(
+            opts.sd_checkpoint_dropdown_use_short
+        )
+        vae_list: list[str] = shared_items.sd_vae_items()
+        modules = [
+            name
+            for name in dict.fromkeys(
+                [*shared_items.sd_text_encoder_items(), *vae_list]
+            )
+            if name not in ("Automatic", "None")
+        ]
 
         webui_info = WebuiInfo(
             ad_model_list=ad_model_list,
@@ -339,18 +355,27 @@ class AfterDetailerScript(scripts.Script):
 
         return args.ad_scheduler
 
+    @staticmethod
+    def get_module_settings(modules: list[str]) -> dict[str, str]:
+        # the modules replace the main selection, as forge_additional_modules does in Neo
+        text_encoders = {x.label for x in sd_text_encoder.text_encoder_options}
+        d = {"sd_text_encoder": "Automatic", "sd_vae": "Automatic"}
+        for name in modules:
+            d["sd_text_encoder" if name in text_encoders else "sd_vae"] = name
+        return d
+
     def get_override_settings(self, args: ADetailerArgs) -> dict[str, Any]:
         d = {}
 
         if args.ad_use_checkpoint:
-            if args.ad_checkpoint is not None:
+            if args.ad_checkpoint not in (None, "None", "Use same checkpoint"):
                 d["sd_model_checkpoint"] = args.ad_checkpoint
             if args.ad_use_modules:
-                d["forge_additional_modules"] = args.ad_modules
+                d.update(self.get_module_settings(args.ad_modules or []))
 
         else:
-            if args.ad_use_vae:
-                d["sd_vae"] = vae_dict.get(args.ad_vae, "None")
+            if args.ad_use_vae and args.ad_vae not in (None, "Use same VAE"):
+                d["sd_vae"] = args.ad_vae
 
         return d
 
