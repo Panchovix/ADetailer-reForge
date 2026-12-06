@@ -78,6 +78,13 @@ from modules.shared import opts, state
 
 PARAMS_TXT = "params.txt"
 
+# MediaPipe model names of the Bing-su API
+MEDIAPIPE_ALIASES = {
+    "mediapipe_face_full": "mediapipe_face_full.tflite",
+    "mediapipe_face_short": "mediapipe_face_short.tflite",
+    "mediapipe_face_mesh": "face_landmarker.task",
+}
+
 adetailer_dir = Path(paths.models_path, "adetailer")
 os.makedirs(adetailer_dir, exist_ok=True)
 
@@ -536,6 +543,7 @@ class AfterDetailerScript(scripts.Script):
         )
 
     def get_ad_model(self, name: str):
+        name = name if name in model_mapping else MEDIAPIPE_ALIASES.get(name, name)
         if name not in model_mapping:
             msg = f"[ADetailer]: Model {name!r} not found... Available models: {list(model_mapping.keys())}"
             raise ValueError(msg)
