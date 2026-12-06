@@ -16,6 +16,13 @@ URL = TypeVar("URL", bound=str)
 no_huggingface: bool = getattr(cmd_opts, "ad_no_huggingface", False)
 
 
+def _offline() -> bool:
+    return any(
+        os.environ.get(var, "").strip().lower() in ("1", "true", "yes", "on")
+        for var in ("HF_HUB_OFFLINE", "YOLO_OFFLINE")
+    )
+
+
 @dataclass
 class PredictOutput:
     bboxes: list[tuple[NUM]] = field(default_factory=tuple)
@@ -75,9 +82,18 @@ def get_models(ad_dir: str, *extra_dirs: str) -> dict[str, os.PathLike]:
         "face_landmarker.task": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task",
     }
 
-    if not no_huggingface:
-        print("Loading Models...")
-        _download(ad_dir, TO_DOWNLOAD)
+    missing = {
+        file: url
+        for file, url in TO_DOWNLOAD.items()
+        if not os.path.isfile(os.path.join(ad_dir, file))
+    }
+
+    if missing and not no_huggingface:
+        if _offline():
+            print(f"Offline, not downloading: {', '.join(missing)}")
+        else:
+            print("Downloading Models...")
+            _download(ad_dir, missing)
 
     models: dict[str, os.PathLike] = {}
     model_paths: list[Path] = []
