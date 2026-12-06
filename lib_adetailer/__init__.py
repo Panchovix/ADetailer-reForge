@@ -3,7 +3,7 @@ from .detection.common import PredictOutput, get_models
 from .detection.mediapipe import mediapipe_predict
 from .detection.ultralytics import ultralytics_predict
 
-__version__ = "Neo"
+__version__ = "Neo-reForge"
 
 __all__ = [
     "__version__",
