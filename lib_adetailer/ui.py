@@ -553,7 +553,7 @@ def inpainting(w: Widgets, n: int, is_img2img: bool, webui_info: WebuiInfo):
                     show_progress=False,
                 )
 
-            with gr.Column(variant="compact") as vae_ui:
+            with gr.Column(variant="compact"):
                 w.ad_use_vae = gr.Checkbox(
                     value=False,
                     label="Use separate VAE" + p_suffix(n),
@@ -599,9 +599,9 @@ def inpainting(w: Widgets, n: int, is_img2img: bool, webui_info: WebuiInfo):
                 )
 
             w.ad_use_checkpoint.change(
-                fn=lambda ckpt: [gr.update(visible=not ckpt), gr.update(visible=ckpt)],
+                fn=lambda ckpt: gr.update(visible=ckpt),
                 inputs=[w.ad_use_checkpoint],
-                outputs=[vae_ui, modules_ui],
+                outputs=[modules_ui],
                 queue=False,
                 show_progress=False,
             )
