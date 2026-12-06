@@ -1,4 +1,14 @@
-# ADetailer Neo
+# ADetailer reForge
+[ADetailer Neo](https://github.com/Haoming02/ADetailer-Neo) ported to [Stable Diffusion WebUI reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) (`dev` branch, Gradio 4). Changes from ADetailer Neo:
+
+- **Use separate Checkpoint**, **VAE** and **Modules** go through the reForge settings: the VAE by name, the Modules as the Text Encoder and the VAE of the tab
+- **Detector Classes** works with every YOLO model: comma separated class numbers (`0,1`) or names (`face,hand`); YOLO-World also takes them as its text classes
+- The API also accepts the arguments of [Bing-su's ADetailer](https://github.com/Bing-su/adetailer): `ad_controlnet_guidance_start`, `ad_controlnet_guidance_end`, `ad_use_clip_skip`, `ad_clip_skip` and the `mediapipe_face_full`, `mediapipe_face_short` and `mediapipe_face_mesh` detector names
+- Only the missing detectors are downloaded, and none when `HF_HUB_OFFLINE` or `YOLO_OFFLINE` is set
+- `gradio_rangeslider` is optional (two sliders without it)
+- `mediapipe_face_full.tflite` is skipped: MediaPipe Tasks only runs the short range face detector
+
+## ADetailer Neo
 The good ol' [ADetailer](https://github.com/Bing-su/adetailer) extension, which performs automatic masking and inpainting, completely rewritten for [Forge Neo](https://github.com/Haoming02/sd-webui-forge-classic/tree/neo), now ***lighter, faster, and prettier*** :tm:
 
 - **Download ZIP:** `68 KB` &rarr; `38 KB`
