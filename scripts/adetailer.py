@@ -658,6 +658,10 @@ class AfterDetailerScript(scripts.Script):
 
         optimal: tuple[int, int] = None
 
+        # value saved by the Bing-su ADetailer
+        if calculate_optimal_crop == "Strict (SDXL only)":
+            calculate_optimal_crop = InpaintBBoxMatchMode.STRICT.value
+
         match calculate_optimal_crop:
             case InpaintBBoxMatchMode.OFF.value:
                 return (w, h)
@@ -665,6 +669,9 @@ class AfterDetailerScript(scripts.Script):
                 optimal = OptimalCropSize.strict(bbox)
             case InpaintBBoxMatchMode.FREE.value:
                 optimal = OptimalCropSize.free(w, h, bbox)
+            case _:
+                print(f'Unknown ad_match_inpaint_bbox_size "{calculate_optimal_crop}", using Off')
+                return (w, h)
 
         print(f"Inpaint Dimensions: {w}x{h} -> {optimal[0]}x{optimal[1]}")
         return optimal
