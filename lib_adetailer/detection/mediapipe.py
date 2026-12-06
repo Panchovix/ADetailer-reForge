@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
+from ..utils import print
 from .common import PredictOutput, create_bbox_from_mask, create_mask_from_bbox
 
 
@@ -93,6 +94,12 @@ def _mediapipe_face_mesh(
 def _mediapipe_face_detection(
     model_path: str, image: Image.Image, confidence: float = 0.3
 ) -> PredictOutput:
+    # the Tasks FaceDetector only decodes the short range anchors: the full range
+    # model raises (and the failed detector hangs the next gc) or detects nothing
+    if "full" in os.path.basename(model_path):
+        print("MediaPipe Tasks only runs the short range face detector, skipping")
+        return PredictOutput()
+
     import mediapipe as mp
     from mediapipe.tasks import python
     from mediapipe.tasks.python import vision
