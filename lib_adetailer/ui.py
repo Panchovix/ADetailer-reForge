@@ -219,7 +219,7 @@ def _ui_group(n: int, is_img2img: bool, webui_info: WebuiInfo):
         with gr.Accordion("ControlNet", open=False, visible=CNET_AVAILABLE):
             controlnet(w, n, is_img2img)
 
-    state = gr.State(lambda: state_init(w))
+    state = gr.State(state_init(w))
 
     for attr in ALL_ARGS.attrs:
         widget = getattr(w, attr)
