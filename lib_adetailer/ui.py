@@ -57,18 +57,22 @@ def p_suffix(n: int, c: str = " ") -> str:
 
 
 def on_widget_change(state: dict, value: Any, *, attr: str):
-    if "is_api" in state:
-        state = state.copy()
-        state.pop("is_api")
-    state[attr] = value
-    return state
+    updated = dict(state) if isinstance(state, dict) else {}
+    updated[attr] = value
+    updated["is_api"] = ()
+    return updated
+
+
+def on_tab_change(state: dict, *values: Any):
+    updated = dict(state) if isinstance(state, dict) else {}
+    for attr, value in zip(ALL_ARGS.attrs, values):
+        updated[attr] = value
+    updated["is_api"] = ()
+    return updated
 
 
 def on_generate(state: dict, *values: Any):
-    for attr, value in zip(ALL_ARGS.attrs, values):
-        state[attr] = value
-    state["is_api"] = ()
-    return state
+    return on_tab_change(state, *values)
 
 
 def elem_id(item_id: str, n: int, is_img2img: bool) -> str:
@@ -78,7 +82,9 @@ def elem_id(item_id: str, n: int, is_img2img: bool) -> str:
 
 
 def state_init(w: Widgets) -> dict[str, Any]:
-    return {attr: getattr(w, attr).value for attr in ALL_ARGS.attrs}
+    state = {attr: getattr(w, attr).value for attr in ALL_ARGS.attrs}
+    state["is_api"] = ()
+    return state
 
 
 CLASSES_PLACEHOLDER = 'Comma-separated class numbers or names to detect (e.g. "0,1" or "face,hand")'
@@ -221,16 +227,20 @@ def _ui_group(n: int, is_img2img: bool, webui_info: WebuiInfo):
 
     state = gr.State(state_init(w))
 
-    for attr in ALL_ARGS.attrs:
-        widget = getattr(w, attr)
-        on_change = partial(on_widget_change, attr=attr)
-        widget.change(fn=on_change, inputs=[state, widget], outputs=state, queue=False)
-        if not opts.ad_ui_defaults:
+    widgets = w.tolist()
+    if not opts.ad_ui_defaults:
+        for widget in widgets:
             widget.do_not_save_to_config = True
 
-    all_inputs = [state, *w.tolist()]
-    target_button = webui_info.i2i_button if is_img2img else webui_info.t2i_button
-    target_button.click(fn=on_generate, inputs=all_inputs, outputs=state, queue=False)
+    gr.on(
+        triggers=[widget.change for widget in widgets],
+        fn=on_tab_change,
+        inputs=[state, *widgets],
+        outputs=state,
+        queue=False,
+        show_progress="hidden",
+        trigger_mode="always_last",
+    )
 
     infotext_fields: list[tuple[str, str]] = []
 
