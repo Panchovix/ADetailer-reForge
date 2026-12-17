@@ -559,8 +559,9 @@ class AfterDetailerScript(scripts.Script):
         i2i._ad_disabled = True
         i2i._ad_inner = True
 
+        inherit_family = bool(opts.data.get("ad_inherit_family_params", True))
         same_checkpoint = _is_same_checkpoint(p, args)
-        if same_checkpoint:
+        if inherit_family and same_checkpoint:
             for attr in _CHECKPOINT_COUPLED_FAMILY_FIELDS:
                 if hasattr(i2i, attr) and hasattr(p, attr):
                     setattr(i2i, attr, _copy_family_value(getattr(p, attr)))
@@ -1049,6 +1050,17 @@ def on_ui_settings():
     shared.opts.add_option(
         "ad_same_seed_for_each_tab",
         shared.OptionInfo(False, label="Use the same Seed for every tab", **args),
+    )
+
+    shared.opts.add_option(
+        "ad_inherit_family_params",
+        shared.OptionInfo(
+            True,
+            label="Inherit model family parameters from main generation",
+            **args,
+        ).info(
+            "Propagates shift, mu by resolution, variant, recipes, ZTSNR, and dual-expert settings when using the same checkpoint"
+        ),
     )
 
     shared.opts.add_option(

@@ -432,6 +432,38 @@ def test_family_propagation_same_and_different_checkpoint():
         assert i2i_stale.variant is None
         assert i2i_stale.recipes is None
 
+    # Global setting ad_inherit_family_params: registered with default True,
+    # and when False skips checkpoint-coupled family fields even on the same
+    # checkpoint while still honoring explicit per-tab overrides.
+    ad_script.on_ui_settings()
+    assert "ad_inherit_family_params" in opts.data_labels
+    assert opts.data_labels["ad_inherit_family_params"].default is True
+
+    with (
+        patch.object(sd_models.model_data, "sd_model", fake_model),
+        patch.dict(opts.data, {"ad_inherit_family_params": False}),
+    ):
+        args_no_inherit = ADetailerArgs(ad_model="face_yolov8n.pt")
+        i2i_no_inherit = script.get_i2i_p(p, args_no_inherit, img)
+        for attr in ad_script._CHECKPOINT_COUPLED_FAMILY_FIELDS:
+            assert getattr(i2i_no_inherit, attr) is None, (
+                f"{attr} should stay None when ad_inherit_family_params is False"
+            )
+        # Explicit per-tab overrides still apply when global inheritance is disabled
+        args_explicit = ADetailerArgs(
+            ad_model="face_yolov8n.pt",
+            ad_use_shift=True,
+            ad_shift=5.25,
+            ad_mu_by_resolution="Disabled",
+            ad_ztsnr="Enabled",
+        )
+        i2i_explicit = script.get_i2i_p(p, args_explicit, img)
+        assert i2i_explicit.variant is None
+        assert i2i_explicit.recipes is None
+        assert i2i_explicit.shift == 5.25
+        assert i2i_explicit.mu_by_resolution is False
+        assert i2i_explicit.ztsnr is True
+
 
 def test_per_tab_family_sampling_overrides():
     env = _bootstrap()
