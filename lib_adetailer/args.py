@@ -78,6 +78,10 @@ class ADetailerArgs(BaseModel):
     ad_use_sampler: bool = False
     ad_sampler: str = "Use same sampler"
     ad_scheduler: str = "Use same scheduler"
+    ad_use_shift: bool = False
+    ad_shift: float = Field(default=1.0, ge=0.0, le=100.0)
+    ad_mu_by_resolution: Literal["Use same", "Enabled", "Disabled"] = "Use same"
+    ad_ztsnr: Literal["Use same", "Enabled", "Disabled"] = "Use same"
     ad_use_noise_multiplier: bool = False
     ad_noise_multiplier: float = Field(default=1.0, ge=0.5, le=1.5)
     ad_use_clip_skip: bool = False
@@ -209,6 +213,11 @@ class ADetailerArgs(BaseModel):
         )
         ppop("ADetailer sampler", condition="Use same sampler")
         ppop("ADetailer scheduler", condition="Use same scheduler")
+        if not self.ad_use_shift or float(self.ad_shift) <= 0:
+            p.pop("ADetailer use separate shift", None)
+            p.pop("ADetailer shift", None)
+        ppop("ADetailer Mu by resolution", condition="Use same")
+        ppop("ADetailer Zero Terminal SNR", condition="Use same")
         ppop(
             "ADetailer use separate noise multiplier",
             [
@@ -286,6 +295,10 @@ _all_args = [
     ("ad_use_sampler", "ADetailer use separate sampler"),
     ("ad_sampler", "ADetailer sampler"),
     ("ad_scheduler", "ADetailer scheduler"),
+    ("ad_use_shift", "ADetailer use separate shift"),
+    ("ad_shift", "ADetailer shift"),
+    ("ad_mu_by_resolution", "ADetailer Mu by resolution"),
+    ("ad_ztsnr", "ADetailer Zero Terminal SNR"),
     ("ad_use_noise_multiplier", "ADetailer use separate noise multiplier"),
     ("ad_noise_multiplier", "ADetailer noise multiplier"),
     ("ad_restore_face", "ADetailer restore face"),

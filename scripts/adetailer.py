@@ -1,7 +1,7 @@
 import os
 import re
 from collections.abc import Sequence
-from copy import copy
+from copy import copy, deepcopy
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -62,6 +62,7 @@ from modules import (
     paths,
     script_callbacks,
     scripts,
+    sd_models,
     sd_text_encoder,
     shared,
     shared_items,
@@ -78,6 +79,52 @@ from modules.sd_schedulers import schedulers as ALL_SCHEDULERS
 from modules.shared import opts, state
 
 PARAMS_TXT = "params.txt"
+
+_CHECKPOINT_COUPLED_FAMILY_FIELDS = (
+    "variant",
+    "recipes",
+    "shift",
+    "mu_by_resolution",
+    "ztsnr",
+    "low_noise_expert",
+    "expert_boundary",
+    "expert_split",
+    "low_noise_cfg",
+    "stage_sigmas",
+)
+
+_MODEL_AGNOSTIC_PERF_FIELDS = (
+    "easycache_mode",
+    "easycache_reuse_threshold",
+    "easycache_start_percent",
+    "easycache_end_percent",
+    "easycache_verbose",
+)
+
+
+def _copy_family_value(val: Any) -> Any:
+    if isinstance(val, (dict, list, tuple, set)):
+        return deepcopy(val)
+    return val
+
+
+def _is_same_checkpoint(p: "P", args: ADetailerArgs) -> bool:
+    if not args.ad_use_checkpoint or args.ad_checkpoint in (
+        None,
+        "None",
+        "Use same checkpoint",
+    ):
+        return True
+    # The currently loaded model may still be a separate checkpoint from an earlier pass;
+    # compare against the active generation's checkpoint setting via aliases.
+    ad_info = sd_models.checkpoint_aliases.get(args.ad_checkpoint)
+    main_info = sd_models.checkpoint_aliases.get(opts.sd_model_checkpoint)
+    return (
+        ad_info is not None
+        and main_info is not None
+        and ad_info.filename == main_info.filename
+    )
+
 
 # MediaPipe model names of the Bing-su API
 MEDIAPIPE_ALIASES = {
@@ -512,6 +559,49 @@ class AfterDetailerScript(scripts.Script):
         i2i._ad_disabled = True
         i2i._ad_inner = True
 
+        same_checkpoint = _is_same_checkpoint(p, args)
+        if same_checkpoint:
+            for attr in _CHECKPOINT_COUPLED_FAMILY_FIELDS:
+                if hasattr(i2i, attr) and hasattr(p, attr):
+                    setattr(i2i, attr, _copy_family_value(getattr(p, attr)))
+
+        for attr in _MODEL_AGNOSTIC_PERF_FIELDS:
+            if hasattr(i2i, attr) and hasattr(p, attr):
+                setattr(i2i, attr, _copy_family_value(getattr(p, attr)))
+
+        if args.ad_use_shift and args.ad_shift is not None and float(args.ad_shift) > 0:
+            if hasattr(i2i, "shift"):
+                i2i.shift = float(args.ad_shift)
+            if (
+                args.ad_mu_by_resolution == "Use same"
+                and hasattr(i2i, "mu_by_resolution")
+            ):
+                i2i.mu_by_resolution = False
+        if args.ad_mu_by_resolution != "Use same" and hasattr(i2i, "mu_by_resolution"):
+            i2i.mu_by_resolution = args.ad_mu_by_resolution == "Enabled"
+        if args.ad_ztsnr != "Use same" and hasattr(i2i, "ztsnr"):
+            i2i.ztsnr = args.ad_ztsnr == "Enabled"
+
+        idx = get_i(p)
+        i2i._dp_secondary_pass = True
+        i2i._dp_parent_sync = getattr(p, "_dp_sync_prompts", None)
+        if getattr(p, "_dp_pos_choices", None):
+            i2i._dp_parent_pos_choices = p._dp_pos_choices[
+                idx % len(p._dp_pos_choices)
+            ]
+        if getattr(p, "_dp_neg_choices", None):
+            i2i._dp_parent_neg_choices = p._dp_neg_choices[
+                idx % len(p._dp_neg_choices)
+            ]
+        if getattr(p, "_dp_hr_pos_choices", None):
+            i2i._dp_parent_hr_pos_choices = p._dp_hr_pos_choices[
+                idx % len(p._dp_hr_pos_choices)
+            ]
+        if getattr(p, "_dp_hr_neg_choices", None):
+            i2i._dp_parent_hr_neg_choices = p._dp_hr_neg_choices[
+                idx % len(p._dp_hr_neg_choices)
+            ]
+
         if args.ad_controlnet_model not in ["None", "Passthrough"]:
             self.update_controlnet_args(i2i, args)
         elif args.ad_controlnet_model == "None":
@@ -802,6 +892,7 @@ class AfterDetailerScript(scripts.Script):
                 continue
 
             self.fix_p2(p, p2, pp, args, pred, j)
+            p2._dp_secondary_salt = f"ad:{n}:{j}"
 
             processed = process_images(p2)
 
@@ -851,6 +942,7 @@ class AfterDetailerScript(scripts.Script):
         if need_call_process(p):
             with preserve_prompts(p):
                 copy_p = copy(p)
+                copy_p._ad_restore_call = True
                 p.scripts.before_process(copy_p)
                 p.scripts.process(copy_p)
 
@@ -1012,10 +1104,19 @@ class PromptSR(NamedTuple):
     r: str
 
 
-def set_value(p: "P", x: Any, xs: list[Any], *, field: str):
+def set_value(
+    p: "P",
+    x: Any,
+    xs: list[Any],
+    *,
+    field: str,
+    enable_field: str | None = None,
+):
     if not hasattr(p, "_ad_xyz"):
         p._ad_xyz = {}
     p._ad_xyz[field] = x
+    if enable_field is not None:
+        p._ad_xyz[enable_field] = True
 
 
 def search_and_replace_prompt(p: "P", x: str, xs: list[str], *, replace_main: bool):
@@ -1123,6 +1224,23 @@ def make_axis_on_xyz_grid():
             str,
             partial(set_value, field="ad_controlnet_model"),
             choices=lambda: get_cn_models(),
+        ),
+        xyz_grid.AxisOption(
+            "[ADetailer] Shift",
+            float,
+            partial(set_value, field="ad_shift", enable_field="ad_use_shift"),
+        ),
+        xyz_grid.AxisOption(
+            "[ADetailer] Mu by resolution",
+            str,
+            partial(set_value, field="ad_mu_by_resolution"),
+            choices=lambda: ["Use same", "Enabled", "Disabled"],
+        ),
+        xyz_grid.AxisOption(
+            "[ADetailer] Zero Terminal SNR",
+            str,
+            partial(set_value, field="ad_ztsnr"),
+            choices=lambda: ["Use same", "Enabled", "Disabled"],
         ),
     ]
 

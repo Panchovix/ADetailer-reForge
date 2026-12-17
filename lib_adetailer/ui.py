@@ -457,6 +457,45 @@ def inpainting(w: Widgets, n: int, is_img2img: bool, webui_info: WebuiInfo):
                 )
 
         with gr.Column(variant="compact"):
+            with FormRow():
+                w.ad_use_shift = gr.Checkbox(
+                    label="Use separate shift/mu" + p_suffix(n),
+                    value=False,
+                    elem_id=eid("ad_use_shift"),
+                )
+                w.ad_shift = gr.Slider(
+                    label="ADetailer shift/mu" + p_suffix(n),
+                    minimum=0.0,
+                    maximum=100.0,
+                    step=0.01,
+                    value=1.0,
+                    visible=False,
+                    elem_id=eid("ad_shift"),
+                )
+
+                w.ad_use_shift.change(
+                    fn=gr_interactive,
+                    inputs=[w.ad_use_shift],
+                    outputs=[w.ad_shift],
+                    queue=False,
+                    show_progress=False,
+                )
+
+            with FormRow():
+                w.ad_mu_by_resolution = gr.Dropdown(
+                    label="ADetailer Mu by resolution" + p_suffix(n),
+                    choices=["Use same", "Enabled", "Disabled"],
+                    value="Use same",
+                    elem_id=eid("ad_mu_by_resolution"),
+                )
+                w.ad_ztsnr = gr.Dropdown(
+                    label="ADetailer Zero Terminal SNR" + p_suffix(n),
+                    choices=["Use same", "Enabled", "Disabled"],
+                    value="Use same",
+                    elem_id=eid("ad_ztsnr"),
+                )
+
+        with gr.Column(variant="compact"):
             w.ad_use_inpaint_width_height = gr.Checkbox(
                 value=False,
                 label="Use separate Width/Height" + p_suffix(n),
