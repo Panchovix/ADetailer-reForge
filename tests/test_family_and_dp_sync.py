@@ -810,6 +810,85 @@ def test_xyz_grid_axes_and_ui_widgets():
     assert toggle_deps[0].queue is False
 
 
+def test_gr_state_syncs_after_ui_loadsave():
+    import json
+    import gradio as gr
+    from fastapi import FastAPI
+    from gradio.state_holder import SessionState
+    from modules import ui_loadsave
+    from modules.shared import opts
+
+    env = _bootstrap()
+    ad_script = env["ad_script"]
+    ad_ui = env["ad_ui"]
+
+    ad_ui.clear_tab_states()
+    with patch.dict(opts.data, {"ad_ui_defaults": True}):
+        with gr.Blocks() as demo:
+            t2i_btn = gr.Button("Generate")
+            i2i_btn = gr.Button("Generate")
+            info = ad_ui.WebuiInfo(
+                ad_model_list=["None", "face_yolov8n.pt"],
+                sampler_names=["Use same sampler", "Euler"],
+                scheduler_names=["Use same scheduler", "Automatic"],
+                t2i_button=t2i_btn,
+                i2i_button=i2i_btn,
+                checkpoints_list=["Use same checkpoint"],
+                modules_list=[],
+                vae_list=["Use same VAE"],
+            )
+            components, _ = ad_ui.adui(2, False, info)
+
+    assert len(ad_ui._TAB_STATES) == 2
+    tab0_state = ad_ui._TAB_STATES[0][0]
+    assert tab0_state in components
+    assert tab0_state.value["ad_model"] == "None"
+
+    ui_cfg = {
+        "txt2img/ADetailer/value": True,
+        "txt2img/ADetailer Detector/value": "face_yolov8n.pt",
+        "txt2img/Inpaint Denoising Strength/value": 0.55,
+        "txt2img/Use separate shift/mu/value": True,
+        "txt2img/ADetailer shift/mu/value": 4.0,
+        "txt2img/ADetailer Mu by resolution/value": "Disabled",
+        "txt2img/ADetailer Zero Terminal SNR/value": "Enabled",
+    }
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
+        json.dump(ui_cfg, tf)
+        cfg_path = tf.name
+    try:
+        loadsave = ui_loadsave.UiLoadsave(cfg_path)
+        loadsave.add_block(demo, "txt2img")
+    finally:
+        os.unlink(cfg_path)
+
+    # Refresh runs from on_app_started (add_api_endpoints) after UiLoadsave
+    app = FastAPI()
+    ad_script.add_api_endpoints(demo, app)
+
+    # Zero extra Gradio load events added
+    load_deps = [
+        bf
+        for bf in demo.fns.values()
+        if any(evt == "load" for _, evt in getattr(bf, "targets", []))
+    ]
+    assert len(load_deps) == 0, f"Unexpected load events: {load_deps}"
+
+    served = SessionState(demo)[tab0_state._id]
+    assert served["ad_model"] == "face_yolov8n.pt"
+    assert served["ad_denoising_strength"] == 0.55
+    assert served["ad_use_shift"] is True
+    assert served["ad_shift"] == 4.0
+    assert served["ad_mu_by_resolution"] == "Disabled"
+    assert served["ad_ztsnr"] == "Enabled"
+    assert served["is_api"] == ()
+    assert ad_script.AfterDetailerScript.is_ad_enabled(True, served) is True
+
+    # Reload UI safety: clear_tab_states drops previous UI references
+    ad_ui.clear_tab_states()
+    assert len(ad_ui._TAB_STATES) == 0
+
+
 def main() -> int:
     tests = [
         test_args_validation_and_extra_params,
@@ -817,6 +896,7 @@ def main() -> int:
         test_per_tab_family_sampling_overrides,
         test_dynamic_prompts_handoff_salt_and_restore_call,
         test_xyz_grid_axes_and_ui_widgets,
+        test_gr_state_syncs_after_ui_loadsave,
     ]
     failed = 0
     for fn in tests:

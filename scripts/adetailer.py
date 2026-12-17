@@ -39,7 +39,14 @@ from lib_adetailer.mask import (
     sort_bboxes,
 )
 from lib_adetailer.opts import OptimalCropSize, dynamic_denoise_strength
-from lib_adetailer.ui import WebuiInfo, adui, ordinal, suffix
+from lib_adetailer.ui import (
+    WebuiInfo,
+    adui,
+    clear_tab_states,
+    ordinal,
+    refresh_tab_states,
+    suffix,
+)
 from lib_adetailer.utils import ensure_pil_image, print
 from lib_adetailer.utils.helper import (
     copy_extra_params,
@@ -1260,6 +1267,7 @@ def make_axis_on_xyz_grid():
 
 
 def on_before_ui():
+    clear_tab_states()
     try:
         make_axis_on_xyz_grid()
     except Exception as e:
@@ -1269,7 +1277,8 @@ def on_before_ui():
 # region API
 
 
-def add_api_endpoints(_: gr.Blocks, app: "FastAPI"):
+def add_api_endpoints(demo: gr.Blocks, app: "FastAPI"):
+    refresh_tab_states(demo)
     @app.get("/adetailer/v1/version")
     async def version():
         return {"version": __version__}

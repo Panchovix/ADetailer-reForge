@@ -1,4 +1,5 @@
 from ast import literal_eval
+from copy import deepcopy
 from dataclasses import dataclass
 from functools import partial
 from types import SimpleNamespace
@@ -37,6 +38,26 @@ class WebuiInfo:
 
 
 # region Utils
+
+
+_TAB_STATES: list[tuple[gr.State, Widgets]] = []
+
+
+def clear_tab_states() -> None:
+    _TAB_STATES.clear()
+
+
+def refresh_tab_states(demo: gr.Blocks | None = None) -> None:
+    state_holder = getattr(demo, "state_holder", None) if demo is not None else None
+    for state, widgets in _TAB_STATES:
+        fresh = state_init(widgets)
+        state.value = fresh
+        if state_holder is not None:
+            state_id = getattr(state, "_id", None)
+            for sess in getattr(state_holder, "session_data", {}).values():
+                state_data = getattr(sess, "state_data", None)
+                if isinstance(state_data, dict) and state_id in state_data:
+                    state_data[state_id] = deepcopy(fresh)
 
 
 def gr_interactive(value: bool) -> gr.update:
@@ -226,6 +247,7 @@ def _ui_group(n: int, is_img2img: bool, webui_info: WebuiInfo):
             controlnet(w, n, is_img2img)
 
     state = gr.State(state_init(w))
+    _TAB_STATES.append((state, w))
 
     widgets = w.tolist()
     if not opts.ad_ui_defaults:
