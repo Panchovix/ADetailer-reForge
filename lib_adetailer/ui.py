@@ -49,15 +49,22 @@ def clear_tab_states() -> None:
 
 def refresh_tab_states(demo: gr.Blocks | None = None) -> None:
     state_holder = getattr(demo, "state_holder", None) if demo is not None else None
+    session_data = getattr(state_holder, "session_data", None)
+    sessions = list(session_data.values()) if isinstance(session_data, dict) else []
     for state, widgets in _TAB_STATES:
+        stale = state.value
         fresh = state_init(widgets)
         state.value = fresh
-        if state_holder is not None:
-            state_id = getattr(state, "_id", None)
-            for sess in getattr(state_holder, "session_data", {}).values():
-                state_data = getattr(sess, "state_data", None)
-                if isinstance(state_data, dict) and state_id in state_data:
-                    state_data[state_id] = deepcopy(fresh)
+        state_id = getattr(state, "_id", None)
+        for sess in sessions:
+            state_data = getattr(sess, "state_data", None)
+            if (
+                isinstance(state_data, dict)
+                and state_id in state_data
+                and state_data.get(state_id) == stale
+            ):
+                state_data[state_id] = deepcopy(fresh)
+    _TAB_STATES.clear()
 
 
 def gr_interactive(value: bool) -> gr.update:

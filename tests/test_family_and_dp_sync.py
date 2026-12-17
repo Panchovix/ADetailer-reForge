@@ -811,6 +811,7 @@ def test_xyz_grid_axes_and_ui_widgets():
 
 
 def test_gr_state_syncs_after_ui_loadsave():
+    from copy import deepcopy
     import json
     import gradio as gr
     from fastapi import FastAPI
@@ -822,7 +823,9 @@ def test_gr_state_syncs_after_ui_loadsave():
     ad_script = env["ad_script"]
     ad_ui = env["ad_ui"]
 
-    ad_ui.clear_tab_states()
+    clear_fn = getattr(ad_ui, "clear_tab_states", None)
+    if callable(clear_fn):
+        clear_fn()
     with patch.dict(opts.data, {"ad_ui_defaults": True}):
         with gr.Blocks() as demo:
             t2i_btn = gr.Button("Generate")
@@ -839,10 +842,16 @@ def test_gr_state_syncs_after_ui_loadsave():
             )
             components, _ = ad_ui.adui(2, False, info)
 
-    assert len(ad_ui._TAB_STATES) == 2
-    tab0_state = ad_ui._TAB_STATES[0][0]
-    assert tab0_state in components
+    tab0_state = next(c for c in components if isinstance(c, gr.State))
     assert tab0_state.value["ad_model"] == "None"
+
+    stale_val = deepcopy(tab0_state.value)
+    edited_val = {**stale_val, "ad_prompt": "LIVE_EDIT", "ad_confidence": 0.77}
+    stale_sess = types.SimpleNamespace(state_data={tab0_state._id: deepcopy(stale_val)})
+    edited_sess = types.SimpleNamespace(state_data={tab0_state._id: deepcopy(edited_val)})
+    demo.state_holder = types.SimpleNamespace(
+        session_data={"stale": stale_sess, "edited": edited_sess}
+    )
 
     ui_cfg = {
         "txt2img/ADetailer/value": True,
@@ -862,11 +871,9 @@ def test_gr_state_syncs_after_ui_loadsave():
     finally:
         os.unlink(cfg_path)
 
-    # Refresh runs from on_app_started (add_api_endpoints) after UiLoadsave
     app = FastAPI()
     ad_script.add_api_endpoints(demo, app)
 
-    # Zero extra Gradio load events added
     load_deps = [
         bf
         for bf in demo.fns.values()
@@ -884,9 +891,12 @@ def test_gr_state_syncs_after_ui_loadsave():
     assert served["is_api"] == ()
     assert ad_script.AfterDetailerScript.is_ad_enabled(True, served) is True
 
-    # Reload UI safety: clear_tab_states drops previous UI references
-    ad_ui.clear_tab_states()
-    assert len(ad_ui._TAB_STATES) == 0
+    assert stale_sess.state_data[tab0_state._id]["ad_model"] == "face_yolov8n.pt"
+    assert edited_sess.state_data[tab0_state._id]["ad_prompt"] == "LIVE_EDIT"
+    assert edited_sess.state_data[tab0_state._id]["ad_confidence"] == 0.77
+    assert len(getattr(ad_ui, "_TAB_STATES", [])) == 0
+    route_paths = {getattr(r, "path", None) for r in app.routes}
+    assert {"/adetailer/v1/version", "/adetailer/v1/schema", "/adetailer/v1/ad_model"} <= route_paths
 
 
 def main() -> int:

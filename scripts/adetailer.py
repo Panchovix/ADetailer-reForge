@@ -1278,7 +1278,6 @@ def on_before_ui():
 
 
 def add_api_endpoints(demo: gr.Blocks, app: "FastAPI"):
-    refresh_tab_states(demo)
     @app.get("/adetailer/v1/version")
     async def version():
         return {"version": __version__}
@@ -1295,6 +1294,8 @@ def add_api_endpoints(demo: gr.Blocks, app: "FastAPI"):
             if file in model_mapping and alias not in model_mapping
         ]
         return {"ad_model": [*model_mapping, *aliases]}
+
+    refresh_tab_states(demo)
 
 
 def on_infotext_pasted(infotext: str, params: dict[str, Any]):
