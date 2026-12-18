@@ -754,12 +754,25 @@ class AfterDetailerScript(scripts.Script):
         return modified_strength
 
     @staticmethod
+    def _strict_target_pixels(sd_model: Any = None) -> int:
+        model = sd_model if sd_model is not None else getattr(shared, "sd_model", None)
+        if model is None:
+            return 1024 * 1024
+        if getattr(model, "is_sdxl", False) or getattr(model, "is_sd3", False):
+            return 1024 * 1024
+        if getattr(model, "is_sd1", False):
+            return 512 * 512
+        if getattr(model, "is_sd2", False):
+            return 768 * 768
+        return 1024 * 1024
+
+    @staticmethod
     def get_optimal_crop_image_size(
-        w: int, h: int, bbox: Sequence[Any]
+        w: int, h: int, bbox: Sequence[Any], sd_model: Any = None
     ) -> tuple[int, int]:
         calculate_optimal_crop: str = opts.data.get(
             "ad_match_inpaint_bbox_size",
-            InpaintBBoxMatchMode.OFF.value,
+            InpaintBBoxMatchMode.STRICT.value,
         )
 
         optimal: tuple[int, int] = None
@@ -772,7 +785,8 @@ class AfterDetailerScript(scripts.Script):
             case InpaintBBoxMatchMode.OFF.value:
                 return (w, h)
             case InpaintBBoxMatchMode.STRICT.value:
-                optimal = OptimalCropSize.strict(bbox)
+                target = AfterDetailerScript._strict_target_pixels(sd_model)
+                optimal = OptimalCropSize.strict(bbox, target=target)
             case InpaintBBoxMatchMode.FREE.value:
                 optimal = OptimalCropSize.free(w, h, bbox)
             case _:
@@ -802,8 +816,9 @@ class AfterDetailerScript(scripts.Script):
         p2.cached_uc = [None, None]
 
         if not args.ad_use_inpaint_width_height:
+            active_model = getattr(p2, "sd_model", None) or getattr(p, "sd_model", None)
             p2.width, p2.height = self.get_optimal_crop_image_size(
-                p2.width, p2.height, pred.bboxes[j]
+                p2.width, p2.height, pred.bboxes[j], sd_model=active_model
             )
 
     def process(self, p: "P", *args):
@@ -1107,7 +1122,7 @@ def on_ui_settings():
             """
 <ul style="margin-left: 1.5em">
     <li><b>Off</b>: Use the original generation resolution</li>
-    <li><b>Strict</b>: Use the bounding box aspect ratio at 1 MP</li>
+    <li><b>Strict</b>: Use the bounding box aspect ratio at native model area (512x512 for SD 1.5, 768x768 for SD 2.x, 1 MP for SDXL and modern models)</li>
     <li><b>Free</b>: Use the bounding box aspect ratio at the original resolution</li>
 </ul>
                 """
