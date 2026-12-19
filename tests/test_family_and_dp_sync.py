@@ -533,6 +533,74 @@ def test_per_tab_family_sampling_overrides():
         assert i2i_diff_ov.ztsnr is True
 
 
+def test_sequential_masks_and_checkpoint_restore():
+    env = _bootstrap()
+    ad = env["ad_script"]
+    from modules import scripts, sd_models
+    from lib_adetailer.detection.common import PredictOutput
+    from lib_adetailer.sequential_masks import align_sequential_mask
+
+    script = ad.AfterDetailerScript()
+    p, model = _make_parent_p()
+    img = Image.new("RGB", (64, 64), "white")
+    mask = Image.new("L", img.size, 0)
+    mask.paste(255, (8, 16, 24, 48))
+    original = mask.tobytes()
+    larger = img.resize((128, 96))
+    assert align_sequential_mask(mask, larger, detection_size=img.size, previous_pass=True,
+                                 only_masked=True, resize_mode=0) is mask
+    prediction = PredictOutput(bboxes=[[8, 16, 24, 48]] * 2, masks=[mask, mask],
+                               confidences=[0.99, 0.98], preview=img.copy())
+    calls = []
+    def process(job):
+        calls.append((job.image_mask.getbbox(), job.override_settings.pop('sd_model_checkpoint', None)))
+        return types.SimpleNamespace(images=[larger.copy()], all_prompts=[job.prompt], all_negative_prompts=[job.negative_prompt])
+
+    args = dict(ad_model="face_yolov8n.pt", ad_inpaint_only_masked=False, ad_dilate_erode=0,
+                ad_use_checkpoint=True, ad_checkpoint="other.ckpt", ad_tab_enable=True)
+    with (
+        patch.object(sd_models.model_data, "sd_model", model),
+        patch.object(sd_models, "reload_model_weights_if_changed") as reconcile,
+        patch.object(ad, "ultralytics_predict", return_value=prediction),
+        patch.object(script, "get_ad_model", return_value="face.pt"),
+        patch.object(ad, "process_images", side_effect=process),
+        patch.object(ad, "need_call_process", return_value=False),
+        patch.object(ad, "need_call_postprocess", return_value=False),
+        patch.object(script, "save_image"),
+    ):
+        script.postprocess_image(p, scripts.PostprocessImageArgs(img), True, False, args)
+        reconcile.assert_called_once_with(reconcile=True)
+    assert calls == [((8, 16, 24, 48), 'other.ckpt'), ((16, 24, 48, 72), 'other.ckpt')], calls
+    assert mask.tobytes() == original
+
+
+def test_color_hook_and_options():
+    env = _bootstrap()
+    from lib_adetailer.color_matching import color_matching
+    args = env["ADetailerArgs"]
+    assert "ADetailer color matching" not in args(ad_model="face.pt").extra_params()
+    assert args(ad_model="face.pt", ad_color_matching=True).extra_params()["ADetailer color matching"]
+    src = Image.new("RGB", (200, 200), (120, 130, 140))
+    mask = Image.new("L", src.size)
+    mask.paste(255, (30, 30, 170, 170))
+    runner = types.SimpleNamespace(postprocess_image=lambda *a: None)
+    job = types.SimpleNamespace(scripts=runner, image_mask=mask, init_images=[src], overlay_images=[src])
+    opts = types.SimpleNamespace(overlay_inpaint=True)
+    with color_matching(job, opts):
+        assert job.scripts is runner
+    pp = types.SimpleNamespace(image=Image.new("RGB", src.size, (132, 142, 152)))
+    try:
+        with color_matching(job, opts, enabled=True):
+            assert job.scripts is not runner
+            job.scripts.postprocess_image(job, pp)
+            assert pp.image.getpixel((30, 100))[0] < 132
+            assert pp.image.getpixel((0, 0))[0] == 132
+            raise RuntimeError("inner pass cancelled")
+    except RuntimeError as exc:
+        assert str(exc) == "inner pass cancelled"
+    assert job.scripts is runner
+
+
 def test_dynamic_prompts_handoff_salt_and_restore_call():
     env = _bootstrap()
     ad_script = env["ad_script"]
@@ -904,6 +972,8 @@ def main() -> int:
         test_args_validation_and_extra_params,
         test_family_propagation_same_and_different_checkpoint,
         test_per_tab_family_sampling_overrides,
+        test_sequential_masks_and_checkpoint_restore,
+        test_color_hook_and_options,
         test_dynamic_prompts_handoff_salt_and_restore_call,
         test_xyz_grid_axes_and_ui_widgets,
         test_gr_state_syncs_after_ui_loadsave,

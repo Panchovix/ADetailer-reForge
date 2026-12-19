@@ -393,6 +393,11 @@ def inpainting(w: Widgets, n: int, is_img2img: bool, webui_info: WebuiInfo):
     eid = partial(elem_id, n=n, is_img2img=is_img2img)
 
     with FormColumn():
+        w.ad_color_matching = gr.Checkbox(
+            value=False,
+            label="Color matching (mask boundary)" + p_suffix(n),
+            elem_id=eid("ad_color_matching"),
+        )
         w.ad_mask_blur = gr.Slider(
             label="Inpaint Mask Blur" + p_suffix(n),
             minimum=0,

@@ -29,7 +29,9 @@ from lib_adetailer.args import (
     SkipImg2ImgOrig,
     bingsu_infotext,
 )
+from lib_adetailer.color_matching import color_matching
 from lib_adetailer.controlnet import ControlNetExt, get_cn_models
+from lib_adetailer.sequential_masks import align_sequential_mask
 from lib_adetailer.mask import (
     filter_by_ratio,
     filter_k_by,
@@ -899,6 +901,7 @@ class AfterDetailerScript(scripts.Script):
         )
 
         steps = len(masks)
+        detection_size = pp.image.size
         processed = None
         state.job_count += steps
 
@@ -907,8 +910,15 @@ class AfterDetailerScript(scripts.Script):
 
         p2 = copy(i2i)
         for j in range(steps):
-            p2.image_mask = masks[j]
-            p2.init_images[0] = ensure_pil_image(p2.init_images[0], "RGB")
+            # The core consumes some overrides and may resize the whole canvas.
+            # Each pass starts with the original settings and detector mask.
+            p2.override_settings = dict(i2i.override_settings)
+            p2.init_images = [ensure_pil_image(p2.init_images[0], "RGB")]
+            p2.image_mask = align_sequential_mask(
+                masks[j], p2.init_images[0], detection_size=detection_size,
+                previous_pass=processed is not None, only_masked=p2.inpaint_full_res,
+                resize_mode=p2.resize_mode,
+            )
             self.i2i_prompts_replace(p2, ad_prompts, ad_negatives, j)
 
             if re.match(r"^\s*\[SKIP\]\s*$", p2.prompt):
@@ -917,9 +927,11 @@ class AfterDetailerScript(scripts.Script):
             self.fix_p2(p, p2, pp, args, pred, j)
             p2._dp_secondary_salt = f"ad:{n}:{j}"
 
-            processed = process_images(p2)
-
-            p2.close()
+            try:
+                with color_matching(p2, opts, enabled=args.ad_color_matching):
+                    processed = process_images(p2)
+            finally:
+                p2.close()
 
             if not processed.images:
                 processed = None
@@ -956,6 +968,11 @@ class AfterDetailerScript(scripts.Script):
                 if args.need_skip():
                     continue
                 is_processed |= self._postprocess_image_inner(p, pp, args, n=n)
+                # process_images restores the options. The loaded model can still
+                # be the tab override when the next tab resolves its family.
+                if (args.ad_use_checkpoint and not (state.interrupted or state.skipped)
+                        and (args.ad_use_modules or not _is_same_checkpoint(p, args))):
+                    sd_models.reload_model_weights_if_changed(reconcile=True)
 
         if is_processed and not is_skip_img2img(p):
             self.save_image(

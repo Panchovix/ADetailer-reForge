@@ -59,6 +59,7 @@ class ADetailerArgs(BaseModel):
     ad_y_offset: int = 0
     ad_mask_merge_invert: Literal["None", "Merge", "Merge and Invert"] = "None"
     ad_mask_blur: NonNegativeInt = 4
+    ad_color_matching: bool = False
     ad_denoising_strength: float = Field(default=0.4, ge=0.0, le=1.0)
     ad_inpaint_only_masked: bool = True
     ad_inpaint_only_masked_padding: NonNegativeInt = 32
@@ -143,6 +144,7 @@ class ADetailerArgs(BaseModel):
         ppop("ADetailer model classes")
         ppop("ADetailer prompt")
         ppop("ADetailer negative prompt")
+        ppop("ADetailer color matching")
         ppop(
             "ADetailer mask only top k",
             [
@@ -306,6 +308,7 @@ _all_args = [
     ("ad_controlnet_module", "ADetailer ControlNet module"),
     ("ad_controlnet_weight", "ADetailer ControlNet weight"),
     ("ad_controlnet_guidance_start_end", "ADetailer ControlNet guidance start/end"),
+    ("ad_color_matching", "ADetailer color matching"),
 ]
 
 _args = [Arg(*args) for args in _all_args]
