@@ -1,5 +1,9 @@
 # ADetailer reForge
-[ADetailer Neo](https://github.com/Haoming02/ADetailer-Neo) ported to [Stable Diffusion WebUI reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) (`dev` branch, Gradio 4). Changes from ADetailer Neo:
+[ADetailer Neo](https://github.com/Haoming02/ADetailer-Neo) ported to [Stable Diffusion WebUI reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) (Gradio 6). Changes from ADetailer Neo:
+
+* **Color matching (mask boundary)** is an optional per-tab adjustment before the native inpaint overlay. It is off by default. The API field is `ad_color_matching`.
+* When whole-image inpaint resizes the canvas between detections, subsequent masks follow the new dimensions. Each mask uses its own copy of the tab overrides. After a separate checkpoint tab, reForge reconciles the loaded checkpoint with the restored settings.
+* The mask and color changes build on [AADetailer NeoForge](https://github.com/abzaloff/aadetailer-neoforge/tree/d261802903588b9cb7c288899e99338ec3a256d1).
 
 - **Use separate Checkpoint**, **VAE** and **Modules** go through the reForge settings: the VAE by name, the Modules as the Text Encoder and the VAE of the tab. A separate Checkpoint and a separate VAE apply together and both are shown, as in Bing-su
 - **Detector Classes** works with every YOLO model: comma separated class numbers (`0,1`) or names (`face,hand`); YOLO-World also takes them as its text classes. Names the model does not have are reported in the console and left out, and when none of the names exists every detection is kept
