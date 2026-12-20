@@ -570,6 +570,15 @@ def test_sequential_masks_and_checkpoint_restore():
     ):
         script.postprocess_image(p, scripts.PostprocessImageArgs(img), True, False, args)
         reconcile.assert_called_once_with(reconcile=True)
+        reconcile.reset_mock()
+        with patch.object(script, "_postprocess_image_inner", side_effect=ValueError("detection failed")):
+            try:
+                script.postprocess_image(p, scripts.PostprocessImageArgs(img), True, False, args)
+            except ValueError as exc:
+                assert str(exc) == "detection failed"
+            else:
+                raise AssertionError("Inner failure must propagate")
+            reconcile.assert_called_once_with(reconcile=True)
     assert calls == [((8, 16, 24, 48), 'other.ckpt'), ((16, 24, 48, 72), 'other.ckpt')], calls
     assert mask.tobytes() == original
 

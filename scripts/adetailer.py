@@ -967,12 +967,14 @@ class AfterDetailerScript(scripts.Script):
             for n, args in enumerate(arg_list):
                 if args.need_skip():
                     continue
-                is_processed |= self._postprocess_image_inner(p, pp, args, n=n)
-                # process_images restores the options. The loaded model can still
-                # be the tab override when the next tab resolves its family.
-                if (args.ad_use_checkpoint and not (state.interrupted or state.skipped)
-                        and (args.ad_use_modules or not _is_same_checkpoint(p, args))):
-                    sd_models.reload_model_weights_if_changed(reconcile=True)
+                reconcile = args.ad_use_checkpoint and (args.ad_use_modules or not _is_same_checkpoint(p, args))
+                try:
+                    is_processed |= self._postprocess_image_inner(p, pp, args, n=n)
+                finally:
+                    # Even a later detection failure can leave the tab model
+                    # loaded after process_images has restored the options.
+                    if reconcile and not (state.interrupted or state.skipped):
+                        sd_models.reload_model_weights_if_changed(reconcile=True)
 
         if is_processed and not is_skip_img2img(p):
             self.save_image(
